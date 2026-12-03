@@ -5,7 +5,7 @@ RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/receiver ./cmd/receiver
 
-FROM alpine:3.21
+FROM alpine:3.24
 RUN adduser -D -u 10001 app && mkdir /data && chown app /data
 COPY --from=build /out/receiver /usr/local/bin/receiver
 USER app
