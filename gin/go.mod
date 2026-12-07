@@ -5,7 +5,7 @@ go 1.26.10
 require (
 	github.com/gin-gonic/gin v1.12.0
 	github.com/sentdm/sent-dm-go v0.53.0
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 )
 
 require (
