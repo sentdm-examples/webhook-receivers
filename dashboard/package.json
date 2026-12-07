@@ -16,13 +16,13 @@
     "test": "tsx --conditions=react-server --test tests/*.test.ts"
   },
   "dependencies": {
-    "next": "^16.4.6",
+    "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
+    "@biomejs/biome": "2.6.10",
     "@types/node": "^22.13.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
