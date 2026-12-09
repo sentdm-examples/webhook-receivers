@@ -62,17 +62,61 @@ CREATE TABLE IF NOT EXISTS resolved (
 );
 `;
 
+const BUSY_TIMEOUT_MS = 5000;
+const BUSY_RETRY_MIN_MS = 10;
+const BUSY_RETRY_MAX_MS = 50;
+
 export function openDatabase(path: string): DatabaseSync {
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
-  db.exec('PRAGMA busy_timeout = 5000');
+  db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
   db.exec('PRAGMA journal_mode = WAL');
   db.exec(SCHEMA);
   return db;
 }
 
-export function inTransaction<T>(db: DatabaseSync, work: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
+function isSqliteBusy(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as { code?: unknown; errcode?: unknown; message?: unknown };
+  if (typeof err.errcode === 'number' && (err.errcode & 0xff) === 5) return true;
+  if (err.code === 'SQLITE_BUSY') return true;
+  return (
+    err.code === 'ERR_SQLITE_ERROR' &&
+    typeof err.message === 'string' &&
+    err.message.includes('database is locked')
+  );
+}
+
+function tryBeginImmediate(db: DatabaseSync): boolean {
+  db.exec('PRAGMA busy_timeout = 0');
+  try {
+    db.exec('BEGIN IMMEDIATE');
+    return true;
+  } catch (error) {
+    if (isSqliteBusy(error)) return false;
+    throw error;
+  } finally {
+    db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+  }
+}
+
+export async function inTransaction<T>(db: DatabaseSync, work: () => T): Promise<T> {
+  const deadline = Date.now() + BUSY_TIMEOUT_MS;
+  let delayMs = BUSY_RETRY_MIN_MS;
+  while (!tryBeginImmediate(db)) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      db.exec('PRAGMA busy_timeout = 0');
+      try {
+        db.exec('BEGIN IMMEDIATE');
+        break;
+      } finally {
+        db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, Math.min(delayMs, remaining)));
+    delayMs = Math.min(delayMs * 2, BUSY_RETRY_MAX_MS);
+  }
   try {
     const result = work();
     db.exec('COMMIT');
