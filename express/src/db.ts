@@ -62,17 +62,55 @@ CREATE TABLE IF NOT EXISTS resolved (
 );
 `;
 
+const BUSY_TIMEOUT_MS = 5000;
+const SQLITE_BUSY = 5;
+const INITIAL_BACKOFF_MS = 15;
+const MAX_BACKOFF_MS = 100;
+
 export function openDatabase(path: string): DatabaseSync {
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
-  db.exec('PRAGMA busy_timeout = 5000');
+  db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
   db.exec('PRAGMA journal_mode = WAL');
   db.exec(SCHEMA);
   return db;
 }
 
-export function inTransaction<T>(db: DatabaseSync, work: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
+function isSqliteBusy(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const { errcode } = error as { errcode?: unknown };
+  return typeof errcode === 'number' && (errcode & 0xff) === SQLITE_BUSY;
+}
+
+function beginImmediateNonBlocking(db: DatabaseSync): void {
+  db.exec('PRAGMA busy_timeout = 0');
+  try {
+    db.exec('BEGIN IMMEDIATE');
+  } finally {
+    db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+  }
+}
+
+export async function inTransaction<T>(db: DatabaseSync, work: () => T): Promise<T> {
+  const deadline = performance.now() + BUSY_TIMEOUT_MS;
+  let backoffMs = INITIAL_BACKOFF_MS;
+
+  while (true) {
+    try {
+      beginImmediateNonBlocking(db);
+      break;
+    } catch (error) {
+      const remainingMs = deadline - performance.now();
+      if (!isSqliteBusy(error) || remainingMs <= 0) {
+        throw error;
+      }
+      const jitteredMs = backoffMs * (0.75 + Math.random() * 0.5);
+      const waitMs = Math.min(jitteredMs, remainingMs);
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+      backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
+    }
+  }
+
   try {
     const result = work();
     db.exec('COMMIT');
