@@ -272,6 +272,26 @@ def test_a_delivery_that_cannot_get_the_write_lock_answers_500_stores_nothing_an
     assert deliver(srv, document, event_id).json()["result"] == "processed"
 
 
+def test_healthz_stays_responsive_while_a_delivery_waits_for_the_write_lock(srv):
+    assert srv.client.get("/healthz").status_code == 200
+    thread = hold_write_lock(srv.db, 3.0)
+    event_id = mid()
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pending = pool.submit(deliver, srv, message_event(mid(), "QUEUED", 0), event_id)
+        time.sleep(0.3)
+        latencies = []
+        for _ in range(3):
+            started = time.monotonic()
+            health = srv.client.get("/healthz", timeout=0.5)
+            latencies.append(time.monotonic() - started)
+            assert health.status_code == 200
+        latencies.sort()
+        assert latencies[1] < 0.5, latencies
+        response = pending.result(timeout=10)
+    thread.join()
+    assert response.status_code == 200 and response.json()["result"] == "processed"
+
+
 def test_an_in_flight_delivery_finishes_when_the_stop_signal_arrives(make_server):
     server = make_server()
     message_id = mid()
