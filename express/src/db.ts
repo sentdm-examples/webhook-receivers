@@ -62,17 +62,50 @@ CREATE TABLE IF NOT EXISTS resolved (
 );
 `;
 
+const LOCK_WAIT_MS = 5000;
+const LOCK_RETRY_MS = 50;
+const SQLITE_BUSY = 5;
+
 export function openDatabase(path: string): DatabaseSync {
   mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
-  db.exec('PRAGMA busy_timeout = 5000');
+  db.exec(`PRAGMA busy_timeout = ${LOCK_WAIT_MS}`);
   db.exec('PRAGMA journal_mode = WAL');
   db.exec(SCHEMA);
   return db;
 }
 
-export function inTransaction<T>(db: DatabaseSync, work: () => T): T {
-  db.exec('BEGIN IMMEDIATE');
+function isSqliteBusy(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const err = error as { code?: unknown; errcode?: unknown; errstr?: unknown; message?: unknown };
+  if (typeof err.errcode === 'number' && (err.errcode & 0xff) === SQLITE_BUSY) return true;
+  if (err.code === 'SQLITE_BUSY' || err.code === 'ERR_SQLITE_BUSY') return true;
+  const detail = err.errstr ?? err.message;
+  return detail === 'database is locked';
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+// busy_timeout waits inside this thread. Fail at once and retry on a timer so other
+// requests keep moving until the same 5 second deadline.
+export async function inTransaction<T>(db: DatabaseSync, work: () => T): Promise<T> {
+  const deadline = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    db.exec('PRAGMA busy_timeout = 0');
+    try {
+      db.exec('BEGIN IMMEDIATE');
+      break;
+    } catch (error) {
+      db.exec(`PRAGMA busy_timeout = ${LOCK_WAIT_MS}`);
+      const remaining = deadline - Date.now();
+      if (!isSqliteBusy(error) || remaining <= 0) throw error;
+      await wait(Math.min(LOCK_RETRY_MS, remaining));
+    }
+  }
   try {
     const result = work();
     db.exec('COMMIT');
@@ -80,6 +113,8 @@ export function inTransaction<T>(db: DatabaseSync, work: () => T): T {
   } catch (error) {
     db.exec('ROLLBACK');
     throw error;
+  } finally {
+    db.exec(`PRAGMA busy_timeout = ${LOCK_WAIT_MS}`);
   }
 }
 

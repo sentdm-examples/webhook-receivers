@@ -46,7 +46,7 @@ function parseEnvelope(raw: Buffer): JsonObject {
 }
 
 function webhookRoute(config: Config, db: DatabaseSync): RequestHandler {
-  return (req: Request, res: Response) => {
+  return async (req: Request, res: Response) => {
     const header = (name: string) => req.get(name) || undefined;
     const version2 = req.get('webhook-id') !== undefined;
     const signedId = header(version2 ? 'webhook-id' : 'x-webhook-id');
@@ -76,7 +76,7 @@ function webhookRoute(config: Config, db: DatabaseSync): RequestHandler {
     const receivedAt = new Date().toISOString();
     const eventTime = normalizeTime(envelope.timestamp, receivedAt);
     try {
-      const duplicate = inTransaction(db, () => {
+      const duplicate = await inTransaction(db, () => {
         const inserted = db
           .prepare(
             `INSERT INTO events (id, field, event, message_id, event_timestamp,
