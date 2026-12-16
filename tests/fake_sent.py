@@ -4,6 +4,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
+from fake_secret import fake_whsec
+
 
 class FakeSent:
     """A local stand-in for the Sent API that serves only the webhook routes the commands use."""
@@ -73,7 +75,7 @@ class FakeSent:
                 return handler.respond(self.create_status, self.error_body)
             body = self.create_body or {
                 "success": True,
-                "data": {"id": "wh_new", "endpoint_url": record["body"].get("endpoint_url"), "signing_secret": "whsec_dGVzdC1zZWNyZXQtZnJvbS1zZW50LWRt"},
+                "data": {"id": "wh_new", "endpoint_url": record["body"].get("endpoint_url"), "signing_secret": fake_whsec("test-secret-from-sent-dm")},
             }
             return handler.respond(200, body)
         if method == "GET" and path == "/v3/webhooks":
