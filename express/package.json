@@ -16,14 +16,14 @@
     "test:delivery": "tsx src/cli.ts test"
   },
   "dependencies": {
-    "@sentdm/sentdm": "^0.55.0",
+    "@sentdm/sentdm": "^0.57.0",
     "express": "^5.3.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.10",
+    "@biomejs/biome": "^2.6.11",
     "@types/express": "^5.0.6",
-    "@types/node": "^22.20.7",
-    "tsx": "^4.23.15",
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2"
   }
 }
