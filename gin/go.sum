@@ -64,8 +64,8 @@ github.com/quic-go/quic-go v0.66.0 h1:NCsBBGZrI2HZC6aKt4I89T5i4Crt39EYNqkh0w2Wgm
 github.com/quic-go/quic-go v0.66.0/go.mod h1:RAro2j2yN9a9EiPACLHT9IB2NXCvGQmmo/alT0yYI0w=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec h1:W09IVJc94icq4NjY3clb7Lk8O1qJ8BdBEF8z0ibU0rE=
 github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec/go.mod h1:qqbHyh8v60DhA7CoWK5oRCqLrMHRGoxYCSS9EjAz6Eo=
-github.com/sentdm/sent-dm-go v0.53.0 h1:D3+hAW0tyRgi8XmLCIBeXGWNXdC4lN9XrZhP4HnA5zQ=
-github.com/sentdm/sent-dm-go v0.53.0/go.mod h1:whA+Fe393/7QBEDA/wSzo6P9UG77924eISAxsnZ996k=
+github.com/sentdm/sent-dm-go v0.54.0 h1:pk39G4beGxE7ZEnQb14/DsS7/OizzZtVf2sobs2sOXA=
+github.com/sentdm/sent-dm-go v0.54.0/go.mod h1:whA+Fe393/7QBEDA/wSzo6P9UG77924eISAxsnZ996k=
 github.com/stretchr/objx v0.1.0/go.mod h1:HFkY916IF+rwdDfMAkV7OtwuqBVzrE8GR6GFx+wExME=
 github.com/stretchr/objx v0.4.0/go.mod h1:YvHI0jy2hoMjB+UWwv71VJQ9isScKT/TqJzVSSt89Yw=
 github.com/stretchr/objx v0.5.0/go.mod h1:Yh+to48EsGEfYuaHDzXPcE3xhTkx73EhmCGUpEOglKo=
