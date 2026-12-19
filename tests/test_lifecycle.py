@@ -409,6 +409,37 @@ def test_a_pruned_event_id_can_be_delivered_again(make_server, tmp_path):
     assert deliver(server, message_event(mid(), "QUEUED", 0), "expired-id").json()["result"] == "processed"
 
 
+def test_a_large_retention_backlog_is_pruned_while_the_server_answers(make_server, tmp_path):
+    db = tmp_path / "backlog.db"
+    make_server(db=db).stop()
+    now = datetime.now(UTC)
+    old = stamp(now - timedelta(days=3))
+    body = json.dumps({"padding": "x" * 370})
+    con = sqlite3.connect(db)
+    con.executemany(
+        "INSERT INTO events (id, field, event, message_id, event_timestamp, received_at, signature_version, body) VALUES (?, 'call', 'call.initiated', NULL, ?, ?, 2, ?)",
+        ((f"expired-{n}", old, old, body) for n in range(200_000)),
+    )
+    con.commit()
+    con.close()
+    insert_event(db, "recent", stamp(now - timedelta(hours=1)))
+
+    started = time.monotonic()
+    server = make_server(db=db, RETENTION_DAYS="1")
+    assert time.monotonic() - started < 2
+    assert server.sql("SELECT COUNT(*) FROM events WHERE id LIKE 'expired-%'")[0][0] > 0
+    assert deliver(server, message_event(mid(), "QUEUED", 0)).status_code == 200
+    slowest = 0.0
+    deadline = time.monotonic() + 60
+    while server.sql("SELECT COUNT(*) FROM events WHERE id LIKE 'expired-%'") != [(0,)]:
+        assert time.monotonic() < deadline
+        asked = time.monotonic()
+        assert server.client.get("/healthz").status_code == 200
+        slowest = max(slowest, time.monotonic() - asked)
+    assert slowest < 0.5
+    assert server.sql("SELECT COUNT(*) FROM events WHERE id = 'recent'") == [(1,)]
+
+
 def test_the_tables_have_exactly_the_documented_columns_indexes_and_constraints(srv):
     expected = {
         "events": [("seq", "INTEGER", 0, 1), ("id", "TEXT", 1, 0), ("field", "TEXT", 1, 0), ("event", "TEXT", 0, 0), ("message_id", "TEXT", 0, 0), ("event_timestamp", "TEXT", 1, 0), ("received_at", "TEXT", 1, 0), ("signature_version", "INTEGER", 1, 0), ("body", "TEXT", 1, 0)],

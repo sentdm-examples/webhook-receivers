@@ -19,7 +19,7 @@ from .config import MAX_BODY_BYTES, MAX_NESTING, load_config
 from .db import connect, init_db, now_iso, parse_time
 from .handlers import apply_event
 from .outbox import run_worker
-from .retention import prune, prune_every_hour
+from .retention import prune_first_batch, prune_in_background
 from .verify import HeaderError, check_timestamp, read_headers, signature_matches
 
 logger = logging.getLogger("uvicorn.error")
@@ -130,15 +130,15 @@ def create_app() -> FastAPI:
         logger.warning("ADMIN_TOKEN is not set. The admin API and the dashboard stay switched off.")
     try:
         init_db(config.database_path)
-        prune(config.database_path, config.retention_days)
     except (OSError, sqlite3.Error) as exc:
         raise SystemExit(f"Cannot open the database at {config.database_path}: {exc}") from None
+    prune_first_batch(config.database_path, config.retention_days)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         tasks: list[asyncio.Task[None]] = []
         if config.retention_days > 0:
-            tasks.append(asyncio.create_task(prune_every_hour(config.database_path, config.retention_days)))
+            tasks.append(asyncio.create_task(prune_in_background(config.database_path, config.retention_days)))
         if config.alert_webhook_url:
             tasks.append(asyncio.create_task(run_worker(config)))
         try:

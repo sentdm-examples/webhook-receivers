@@ -31,7 +31,7 @@ try {
 } catch (error) {
   exitWith(`Cannot open the database at ${config.databasePath}: ${reason(error)}`);
 }
-startRetention(db, config.retentionDays);
+const retention = startRetention(db, config.retentionDays);
 const outbox = config.alertWebhookUrl === '' ? null : startOutbox(db, config);
 
 const server = createApp(config, db).listen(config.port, () => {
@@ -47,6 +47,7 @@ server.on('error', (error: NodeJS.ErrnoException) => {
 
 function shutdown() {
   setTimeout(() => process.exit(0), 5000).unref();
+  retention?.stop();
   void (outbox?.stop() ?? Promise.resolve()).then(() => {
     server.close(() => {
       db.close();

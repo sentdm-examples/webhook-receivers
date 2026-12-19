@@ -47,13 +47,11 @@ func main() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := retention.Prune(ctx, database, cfg.RetentionDays); err != nil {
-		exitWith(fmt.Sprintf("Cannot prune old events: %v", err))
-	}
-	go retention.Run(ctx, database, cfg.RetentionDays)
+	retention.PruneFirstBatch(ctx, database, cfg.RetentionDays)
 
-	// The database must stay open until the worker has stopped.
+	// The database must stay open until the workers have stopped.
 	var worker sync.WaitGroup
+	worker.Go(func() { retention.Run(ctx, database, cfg.RetentionDays) })
 	if cfg.AlertURL != "" {
 		alerts := &outbox.Worker{
 			DB: database, URL: cfg.AlertURL,

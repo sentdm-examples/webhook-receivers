@@ -351,7 +351,7 @@ return "processed"
 | `ALERT_WEBHOOK_URL` is not an `https://` address, or an `http://` address on localhost | The receiver stops at startup with a message that names the variable. |
 | Events arrive out of order | The message keeps the newest state, and a delivered message never moves back. |
 | The secret was just rotated | Accepts a header with two signatures when either one matches. |
-| Old events pile up | Events older than `RETENTION_DAYS` are deleted at startup and every hour. Alerts and resolved items are kept. |
+| Old events pile up | Events older than `RETENTION_DAYS` are deleted at startup and every hour, 1000 at a time, while the receiver keeps answering. A large backlog after an outage or a lower `RETENTION_DAYS` no longer delays startup. Alerts and resolved items are kept. |
 | The database is locked by another request | Waits up to 5 seconds before failing the request. |
 
 Sent retries a version 2 webhook after 5 seconds, 5 minutes, 30 minutes and 2 hours, and it turns the webhook off after ten events in a row fail. Answer 2xx whenever the event is stored, and answer a non 2xx status only when it is not.
