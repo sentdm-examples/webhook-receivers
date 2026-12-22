@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import httpx
 import pytest
 
 from conftest import (
@@ -256,6 +257,25 @@ def test_a_delivery_waits_for_a_short_write_lock_and_then_succeeds(srv):
     thread.join()
     assert response.status_code == 200 and response.json()["result"] == "processed"
     assert 1.0 < elapsed < 5.0
+
+
+def test_a_health_check_answers_while_a_delivery_waits_for_the_write_lock(srv):
+    thread = hold_write_lock(srv.db, 3)
+    message_id = mid()
+    try:
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            pending = pool.submit(deliver, srv, message_event(message_id, "QUEUED", 0))
+            time.sleep(0.25)
+            assert not pending.done()
+            with httpx.Client(base_url=srv.url, timeout=0.5) as client:
+                started = time.monotonic()
+                response = client.get("/healthz")
+                elapsed = time.monotonic() - started
+            assert response.status_code == 200 and elapsed < 0.5, elapsed
+            delivery = pending.result(timeout=20)
+        assert delivery.status_code == 200 and delivery.json()["result"] == "processed"
+    finally:
+        thread.join()
 
 
 def test_a_delivery_that_cannot_get_the_write_lock_answers_500_stores_nothing_and_can_be_retried(srv):
