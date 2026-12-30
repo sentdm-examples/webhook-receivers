@@ -8,10 +8,11 @@ from pathlib import Path
 import pytest
 
 from conftest import STACKS, admin, build_cli, deliver, message_event, start_server
+from fake_secret import fake_whsec
 from fake_sent import FakeSent
 
 API_KEY = "test-key-for-the-fake-api"
-SECRET_FROM_SENT = "whsec_dGVzdC1zZWNyZXQtZnJvbS1zZW50LWRt"
+SECRET_FROM_SENT = fake_whsec("test-secret-from-sent-dm")
 SHOP_URL = "https://maple-street-goods.example"
 
 

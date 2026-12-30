@@ -13,6 +13,8 @@ Each folder is its own project. Work in the one you are changing.
 
 Run `python scripts/lint_prose.py` from the repository root as well.
 
+Do not write a `whsec_` signing secret as one literal, even a fake one: secret scanning flags it. Build it at run time with `fake_whsec` from `tests/fake_secret.py`. `tests/test_no_secret_literals.py` fails if a tracked file holds one.
+
 ## Running the tests
 
 The black-box tests in `tests/` start each receiver as a subprocess and run the same cases against all three. They cover the webhook route, the alert outbox, the attention list, the refused deliveries, the commands and the scripts in `scripts/`. Install the receivers first: `npm install` in `express/`, the FastAPI virtual environment from the table above, and Go for `gin/`. Then run these commands from the repository root:
