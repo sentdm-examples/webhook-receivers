@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { formatCount, formatTime, outboxLine } from '@/lib/format';
+import { canMarkHandled, formatCount, formatTime, outboxLine } from '@/lib/format';
 import { fetchReceiver, useLive } from '@/lib/live';
 import { type Attention, type AttentionItem, type Initial, LIST_LIMIT, MESSAGE_ID_PATTERN, type Problem as ProblemInfo } from '@/lib/types';
 import { LiveToggle } from './LiveToggle';
@@ -32,6 +32,10 @@ export function AttentionList({ initial }: { initial: Initial<Attention> }) {
   }, [data]);
 
   async function markHandled(item: AttentionItem) {
+    if (!canMarkHandled(item.id)) {
+      setFailure({ code: 'unsupported_id', message: 'The dashboard does not accept this item id, so the item was not marked as handled.' });
+      return;
+    }
     setWorking(item.id);
     setFailure(null);
     const result = await fetchReceiver<{ id: string }>(`attention/${encodeURIComponent(item.id)}/resolve`, 'POST');

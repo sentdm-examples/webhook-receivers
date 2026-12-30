@@ -1,4 +1,4 @@
-import type { OutboxStatus, ReceiverEvent } from './types';
+import { ATTENTION_ID_PATTERN, type OutboxStatus, type ReceiverEvent } from './types';
 
 const TIME_ZONE = 'America/New_York';
 
@@ -112,4 +112,8 @@ export function formatSkew(seconds: number | null): string {
   if (seconds === null) return 'Not known';
   if (seconds === 0) return 'None';
   return `${span(Math.abs(seconds))} ${seconds > 0 ? 'in the past' : 'in the future'}`;
+}
+
+export function canMarkHandled(id: string): boolean {
+  return ATTENTION_ID_PATTERN.test(id);
 }
