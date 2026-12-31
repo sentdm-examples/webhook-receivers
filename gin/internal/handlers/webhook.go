@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -203,7 +204,12 @@ func nesting(value any) int {
 
 func parseEvent(body []byte) (Event, bool) {
 	var envelope map[string]any
-	if !utf8.Valid(body) || json.Unmarshal(body, &envelope) != nil || envelope == nil || nesting(envelope) > maxNesting {
+	decoder := json.NewDecoder(bytes.NewReader(body))
+	decoder.UseNumber()
+	if !utf8.Valid(body) || decoder.Decode(&envelope) != nil || envelope == nil || nesting(envelope) > maxNesting {
+		return Event{}, false
+	}
+	if _, err := decoder.Token(); err != io.EOF {
 		return Event{}, false
 	}
 	field, ok := envelope["field"].(string)
