@@ -244,6 +244,22 @@ def test_signature_header_forms(srv, index):
     assert (srv.sql("SELECT COUNT(*) FROM events WHERE id = ?", (event_id,))[0][0] == 1) is (status == 200)
 
 
+def test_repeated_signature_header_lines_are_joined_before_matching(srv):
+    body = body_of(message_event(mid(), "QUEUED", 0))
+    wrong = "v1,AAAA"
+    for good_first, good_second, status in ((False, True, 200), (True, False, 200), (False, False, 401)):
+        event_id = mid()
+        ts = str(now_ts())
+        first = sign(event_id, ts, body) if good_first else wrong
+        second = sign(event_id, ts, body) if good_second else wrong
+        lines = [("webhook-id", event_id), ("webhook-timestamp", ts)]
+        lines += [("webhook-signature", first), ("webhook-signature", second), ("Content-Type", "application/json")]
+        response = srv.client.post("/webhooks/sent", content=body, headers=lines)
+        assert response.status_code == status, (good_first, good_second)
+        stored = srv.sql("SELECT COUNT(*) FROM events WHERE id = ?", (event_id,))[0][0]
+        assert (stored == 1) is (status == 200)
+
+
 def test_the_signed_id_and_timestamp_are_part_of_the_signature(srv):
     body = body_of(message_event(mid(), "QUEUED", 0))
     ts = str(now_ts())

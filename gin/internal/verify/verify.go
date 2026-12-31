@@ -24,6 +24,13 @@ func TimestampInWindow(header string, now int64) (valid bool, inRange bool) {
 	return true, math.Abs(float64(now)-seconds) <= ToleranceSeconds
 }
 
+var signatureSeparator = regexp.MustCompile(`\s+|,\s+`)
+
+// signatureTokens splits the header into v1 tokens, keeping each token's internal comma intact.
+func signatureTokens(header string) []string {
+	return signatureSeparator.Split(strings.TrimSpace(header), -1)
+}
+
 // Signature checks every space separated token of the header against the
 // signature of "{id}.{timestamp}.{body}" computed over the raw body bytes.
 func Signature(secret, id, timestamp string, body []byte, header string) bool {
@@ -37,7 +44,8 @@ func Signature(secret, id, timestamp string, body []byte, header string) bool {
 	mac.Write(body)
 	expected := []byte("v1," + base64.StdEncoding.EncodeToString(mac.Sum(nil)))
 	matched := false
-	for _, token := range strings.Fields(header) {
+	// Proxies join repeated signature lines with ", ", so also split between a comma and whitespace.
+	for _, token := range signatureTokens(header) {
 		if hmac.Equal([]byte(token), expected) {
 			matched = true
 		}

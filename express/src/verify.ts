@@ -23,7 +23,8 @@ export function signatureMatches(
   mac.update(rawBody);
   const expected = Buffer.from(`v1,${mac.digest('base64')}`);
   let matched = false;
-  for (const token of header.split(/\s+/)) {
+  // Node joins repeated signature lines with ', ', so also split between a comma and whitespace.
+  for (const token of header.split(/\s+|,\s+/)) {
     const candidate = Buffer.from(token);
     if (candidate.length === expected.length && timingSafeEqual(candidate, expected)) {
       matched = true;

@@ -3,8 +3,9 @@ import binascii
 import hashlib
 import hmac
 import re
-from collections.abc import Mapping
 from dataclasses import dataclass
+
+from starlette.datastructures import Headers
 
 TOLERANCE_SECONDS = 300
 
@@ -26,11 +27,16 @@ class Delivery:
     signature: str
 
 
-def read_headers(headers: Mapping[str, str]) -> Delivery:
+def signature_lines(headers: Headers, name: str) -> str:
+    """Several header lines of the same name form one list, so join them before matching."""
+    return " ".join(line for line in headers.getlist(name) if line)
+
+
+def read_headers(headers: Headers) -> Delivery:
     if "webhook-id" in headers:
         webhook_id = headers["webhook-id"]
         timestamp = headers.get("webhook-timestamp")
-        signature = headers.get("webhook-signature")
+        signature: str | None = signature_lines(headers, "webhook-signature")
         if not (webhook_id and timestamp and signature):
             raise HeaderError("missing_headers", "Required webhook headers are missing.", 400)
         return Delivery(2, webhook_id, webhook_id, timestamp, signature)
@@ -61,7 +67,7 @@ def signature_matches(secret: str, delivery: Delivery, body: bytes) -> bool:
     digest = hmac.new(key, signed, hashlib.sha256).digest()
     expected = ("v1," + base64.b64encode(digest).decode()).encode()
     matched = False
-    for token in delivery.signature.split():
+    for token in re.split(r"\s+|,\s+", delivery.signature):
         if hmac.compare_digest(token.encode(), expected):
             matched = True
     return matched
