@@ -501,6 +501,7 @@ ACCEPTED_BODIES = {
     "a high surrogate before a normal escape": (b'{"field": "x\\ud800\\u0041"}', "x\ufffdA", None),
     "an escaped backslash before surrogate text": (b'{"field": "x\\\\ud800"}', "x\\ud800", None),
     "a very large number": (b'{"field": "call", "payload": {"n": 123456789012345678901234567890}}', "call", None),
+    "a number beyond the float64 range": (b'{"field": "call", "payload": {"n": 1e999}}', "call", None),
 }
 
 
