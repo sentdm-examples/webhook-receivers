@@ -38,12 +38,16 @@ type Webhook struct {
 func (w *Webhook) Receive(c *gin.Context) {
 	h := c.Request.Header
 	version := 2
+	// Several lines of the same signature header form one list, so join them before matching.
+	signatureOf := func(name string) string {
+		return strings.Join(h.Values(name), " ")
+	}
 	signedID, dedupeID := h.Get("Webhook-Id"), h.Get("Webhook-Id")
-	timestamp, signature := h.Get("Webhook-Timestamp"), h.Get("Webhook-Signature")
+	timestamp, signature := h.Get("Webhook-Timestamp"), signatureOf("Webhook-Signature")
 	if _, v2 := h["Webhook-Id"]; !v2 {
 		version = 1
 		signedID, dedupeID = h.Get("X-Webhook-Id"), h.Get("X-Webhook-Event-Id")
-		timestamp, signature = h.Get("X-Webhook-Timestamp"), h.Get("X-Webhook-Signature")
+		timestamp, signature = h.Get("X-Webhook-Timestamp"), signatureOf("X-Webhook-Signature")
 	}
 
 	// bodyBytes stays nil until the whole body has been read.
