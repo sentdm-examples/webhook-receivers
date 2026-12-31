@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { NextFunction, Request, Response } from 'express';
-import { Router } from 'express';
+import { type RequestHandler, Router } from 'express';
 import type { Config } from './config.ts';
 import { recentRefusals } from './refused.ts';
 import { safeEqual } from './verify.ts';
@@ -10,6 +10,7 @@ export class HttpError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    readonly headers?: Record<string, string>,
   ) {
     super(message);
   }
@@ -106,9 +107,15 @@ export function adminRouter(config: Config, db: DatabaseSync): Router {
   const all = (sql: string, ...args: (string | number | bigint)[]) =>
     db.prepare(sql).all(...args) as Row[];
   const count = (sql: string) => (db.prepare(sql).get() as { n: number }).n;
-  const methodNotAllowed = () => {
-    throw new HttpError(405, 'method_not_allowed', 'This method is not allowed on this path.');
-  };
+  const methodNotAllowed =
+    (allow: string): RequestHandler =>
+    (_req, _res, next) => {
+      next(
+        new HttpError(405, 'method_not_allowed', 'This method is not allowed on this path.', {
+          allow,
+        }),
+      );
+    };
 
   router
     .route('/events')
@@ -142,7 +149,7 @@ export function adminRouter(config: Config, db: DatabaseSync): Router {
         nextBefore: rows.length >= limit && last ? last.seq : null,
       });
     })
-    .all(methodNotAllowed);
+    .all(methodNotAllowed('GET, HEAD'));
 
   router
     .route('/messages')
@@ -153,7 +160,7 @@ export function adminRouter(config: Config, db: DatabaseSync): Router {
       );
       res.json({ messages: rows.map(messageShape) });
     })
-    .all(methodNotAllowed);
+    .all(methodNotAllowed('GET, HEAD'));
 
   router
     .route('/messages/:id')
@@ -164,7 +171,7 @@ export function adminRouter(config: Config, db: DatabaseSync): Router {
       const events = all('SELECT * FROM events WHERE message_id = ? ORDER BY seq ASC', id);
       res.json({ message: messageShape(message), events: events.map(eventShape) });
     })
-    .all(methodNotAllowed);
+    .all(methodNotAllowed('GET, HEAD'));
 
   router
     .route('/replies')
@@ -175,7 +182,7 @@ export function adminRouter(config: Config, db: DatabaseSync): Router {
       );
       res.json({ replies: rows.map(replyShape) });
     })
-    .all(methodNotAllowed);
+    .all(methodNotAllowed('GET, HEAD'));
 
   router
     .route('/opt-outs')
@@ -186,7 +193,7 @@ export function adminRouter(config: Config, db: DatabaseSync): Router {
       );
       res.json({ optOuts: rows.map(optOutShape) });
     })
-    .all(methodNotAllowed);
+    .all(methodNotAllowed('GET, HEAD'));
 
   router
     .route('/stats')
@@ -203,7 +210,7 @@ export function adminRouter(config: Config, db: DatabaseSync): Router {
         byField,
       });
     })
-    .all(methodNotAllowed);
+    .all(methodNotAllowed('GET, HEAD'));
 
   const FAILED_STATUSES = "('FAILED', 'BLOCKED', 'FILTERED')";
   const openMessages = `FROM messages m WHERE m.status IN ${FAILED_STATUSES} AND NOT EXISTS (
@@ -282,7 +289,7 @@ export function adminRouter(config: Config, db: DatabaseSync): Router {
         },
       });
     })
-    .all(methodNotAllowed);
+    .all(methodNotAllowed('GET, HEAD'));
 
   router
     .route('/attention/:id/resolve')
@@ -307,14 +314,14 @@ export function adminRouter(config: Config, db: DatabaseSync): Router {
       ).run(id, resolvedAt);
       res.json({ id, resolvedAt });
     })
-    .all(methodNotAllowed);
+    .all(methodNotAllowed('POST'));
 
   router
     .route('/refused')
     .get(auth, (_req, res) => {
       res.json({ refused: recentRefusals() });
     })
-    .all(methodNotAllowed);
+    .all(methodNotAllowed('GET, HEAD'));
 
   return router;
 }

@@ -17,9 +17,15 @@ const MAX_BODY_BYTES = 1048576;
 const MAX_NESTING = 64;
 const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-function methodNotAllowed(): never {
-  throw new HttpError(405, 'method_not_allowed', 'This method is not allowed on this path.');
-}
+const methodNotAllowed =
+  (allow: string): RequestHandler =>
+  (_req, _res, next) => {
+    next(
+      new HttpError(405, 'method_not_allowed', 'This method is not allowed on this path.', {
+        allow,
+      }),
+    );
+  };
 
 function nesting(value: unknown): number {
   if (typeof value !== 'object' || value === null) return 0;
@@ -115,6 +121,7 @@ const errorHandler: ErrorRequestHandler = (err, req, res, _next) => {
   if (res.headersSent) return;
   if (err instanceof HttpError) {
     if (isWebhookPost(req)) recordRefusal(req, err.status, err.code);
+    if (err.headers) res.set(err.headers);
     res.status(err.status).json({ error: err.message, code: err.code });
     return;
   }
@@ -145,11 +152,11 @@ export function createApp(config: Config, db: DatabaseSync) {
   app
     .route('/healthz')
     .get((_req, res) => res.json({ ok: true }))
-    .all(methodNotAllowed);
+    .all(methodNotAllowed('GET, HEAD'));
   app
     .route('/')
     .get((_req, res) => res.json({ service: 'webhook-receiver', stack: 'express' }))
-    .all(methodNotAllowed);
+    .all(methodNotAllowed('GET, HEAD'));
 
   const requireSecret: RequestHandler = (_req, _res, next) => {
     if (config.webhookSecret === '') {
@@ -170,7 +177,7 @@ export function createApp(config: Config, db: DatabaseSync) {
       express.raw({ type: () => true, limit: MAX_BODY_BYTES }),
       webhookRoute(config, db),
     )
-    .all(methodNotAllowed);
+    .all(methodNotAllowed('POST'));
 
   app.use('/api', adminRouter(config, db));
 
