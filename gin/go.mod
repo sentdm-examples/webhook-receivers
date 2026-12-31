@@ -3,8 +3,8 @@ module github.com/sentdm-examples/webhook-receivers/gin
 go 1.26.10
 
 require (
-	github.com/gin-gonic/gin v1.12.0
-	github.com/sentdm/sent-dm-go v0.53.0
+	github.com/gin-gonic/gin v1.13.0
+	github.com/sentdm/sent-dm-go v0.55.0
 	modernc.org/sqlite v1.64.0
 )
 
