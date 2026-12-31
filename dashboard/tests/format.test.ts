@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { countLabel, eventLabel, formatBodyBytes, formatCount, formatSkew, formatTime, outboxLine, REFUSED_CODE_LIST, refusedExplanation, stackLabel, statusTone, summarize } from '@/lib/format';
+import { canMarkHandled, countLabel, eventLabel, formatBodyBytes, formatCount, formatSkew, formatTime, outboxLine, REFUSED_CODE_LIST, refusedExplanation, stackLabel, statusTone, summarize } from '@/lib/format';
 import type { ReceiverEvent } from '@/lib/types';
 
 const event = (field: string, name: string | null, payload: Record<string, unknown>): ReceiverEvent => ({
@@ -297,5 +297,33 @@ describe('formatSkew', () => {
     assert.equal(formatSkew(-7200), '2 hours in the future');
     assert.equal(formatSkew(172799), '47 hours in the past');
     assert.equal(formatSkew(172800), '2 days in the past');
+  });
+});
+
+describe('canMarkHandled', () => {
+  test('accepts a message id and a reply id', () => {
+    assert.equal(canMarkHandled('message:msg-1'), true);
+    assert.equal(canMarkHandled('reply:6ba7b810-9dad'), true);
+  });
+
+  test('accepts colons and digits after the prefix', () => {
+    assert.equal(canMarkHandled('message:a:b:1'), true);
+  });
+
+  test('rejects an id with an underscore', () => {
+    assert.equal(canMarkHandled('message:msg_01'), false);
+  });
+
+  test('rejects an id without a prefix', () => {
+    assert.equal(canMarkHandled('msg-1'), false);
+  });
+
+  test('rejects an empty id after the prefix', () => {
+    assert.equal(canMarkHandled('message:'), false);
+  });
+
+  test('accepts an id of exactly 100 characters and rejects 101', () => {
+    assert.equal(canMarkHandled(`message:${'a'.repeat(92)}`), true);
+    assert.equal(canMarkHandled(`message:${'a'.repeat(93)}`), false);
   });
 });
